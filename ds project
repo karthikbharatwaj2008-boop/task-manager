@@ -1,0 +1,322 @@
+package karthik;
+
+import java.util.*;
+import java.io.*;
+
+class Task {
+    int id;
+    String name;
+    int priority; // 1 = High, 2 = Medium, 3 = Low
+    String deadline;
+    String status;
+
+    Task(int id, String name, int priority, String deadline) {
+        this.id = id;
+        this.name = name;
+        this.priority = priority;
+        this.deadline = deadline;
+        this.status = "Pending";
+    }
+
+    public String toString() {
+        return "ID: " + id +
+                ", Name: " + name +
+                ", Priority: " + priority +
+                ", Deadline: " + deadline +
+                ", Status: " + status;
+    }
+}
+
+public class TaskManager {
+
+    static ArrayList<Task> taskArray = new ArrayList<>();
+    static LinkedList<Task> activeTasks = new LinkedList<>();
+    static LinkedList<Task> completedTasks = new LinkedList<>();
+    static Queue<Task> taskQueue = new LinkedList<>();
+    static Stack<Task> undoStack = new Stack<>();
+
+    static Scanner sc = new Scanner(System.in);
+
+    static final String FILE_NAME = "tasks.txt";
+
+    // ================= FILE METHODS =================
+
+    static void saveTasksToFile() {
+        try {
+            BufferedWriter bw = new BufferedWriter(new FileWriter(FILE_NAME));
+
+            for (Task t : taskArray) {
+                bw.write(t.id + "," + t.name + "," + t.priority + "," + t.deadline + "," + t.status);
+                bw.newLine();
+            }
+
+            bw.close();
+        } catch (Exception e) {
+            System.out.println("Error saving tasks.");
+        }
+    }
+
+    static void loadTasksFromFile() {
+        try {
+            File file = new File(FILE_NAME);
+
+            if (!file.exists())
+                return;
+
+            BufferedReader br = new BufferedReader(new FileReader(file));
+            String line;
+
+            while ((line = br.readLine()) != null) {
+
+                String[] data = line.split(",");
+
+                int id = Integer.parseInt(data[0]);
+                String name = data[1];
+                int priority = Integer.parseInt(data[2]);
+                String deadline = data[3];
+                String status = data[4];
+
+                Task t = new Task(id, name, priority, deadline);
+                t.status = status;
+
+                taskArray.add(t);
+
+                if (status.equals("Completed"))
+                    completedTasks.add(t);
+                else {
+                    activeTasks.add(t);
+                    taskQueue.add(t);
+                }
+            }
+
+            br.close();
+        } catch (Exception e) {
+            System.out.println("Error loading tasks.");
+        }
+    }
+
+    // ================= TASK METHODS =================
+
+    static void addTask() {
+
+        System.out.print("Enter Task ID: ");
+        int id = sc.nextInt();
+        sc.nextLine();
+
+        System.out.print("Enter Task Name: ");
+        String name = sc.nextLine();
+
+        System.out.print("Enter Priority (1=High,2=Medium,3=Low): ");
+        int priority = sc.nextInt();
+        sc.nextLine();
+
+        System.out.print("Enter Deadline: ");
+        String deadline = sc.nextLine();
+
+        Task t = new Task(id, name, priority, deadline);
+
+        taskArray.add(t);
+        activeTasks.add(t);
+        taskQueue.add(t);
+
+        saveTasksToFile();
+
+        System.out.println("Task added successfully.");
+    }
+
+    static void displayTasks() {
+
+        if (taskArray.isEmpty()) {
+            System.out.println("No tasks available.");
+            return;
+        }
+
+        for (Task t : taskArray)
+            System.out.println(t);
+    }
+
+    static void linearSearch() {
+
+        sc.nextLine();
+        System.out.print("Enter task name to search: ");
+        String name = sc.nextLine();
+
+        boolean found = false;
+
+        for (Task t : taskArray) {
+            if (t.name.equalsIgnoreCase(name)) {
+                System.out.println("Found: " + t);
+                found = true;
+            }
+        }
+
+        if (!found)
+            System.out.println("Task not found.");
+    }
+
+    static void sortById() {
+        taskArray.sort(Comparator.comparingInt(t -> t.id));
+    }
+
+    static void binarySearch() {
+
+        sortById();
+
+        System.out.print("Enter Task ID to search: ");
+        int id = sc.nextInt();
+
+        int low = 0, high = taskArray.size() - 1;
+
+        while (low <= high) {
+
+            int mid = (low + high) / 2;
+
+            if (taskArray.get(mid).id == id) {
+                System.out.println("Found: " + taskArray.get(mid));
+                return;
+            }
+
+            else if (taskArray.get(mid).id < id)
+                low = mid + 1;
+
+            else
+                high = mid - 1;
+        }
+
+        System.out.println("Task not found.");
+    }
+
+    static void sortByPriority() {
+        taskArray.sort(Comparator.comparingInt(t -> t.priority));
+        System.out.println("Tasks sorted by priority.");
+    }
+
+    static void executeTask() {
+
+        if (taskQueue.isEmpty()) {
+            System.out.println("No tasks in queue.");
+            return;
+        }
+
+        Task t = taskQueue.poll();
+
+        System.out.println("Executing task: " + t);
+    }
+
+    static void completeTask() {
+
+        System.out.print("Enter Task ID to complete: ");
+        int id = sc.nextInt();
+
+        Iterator<Task> it = activeTasks.iterator();
+
+        while (it.hasNext()) {
+
+            Task t = it.next();
+
+            if (t.id == id) {
+
+                t.status = "Completed";
+
+                completedTasks.add(t);
+                undoStack.push(t);
+
+                taskQueue.remove(t); // FIX: remove completed task from queue
+                it.remove();
+
+                saveTasksToFile();
+
+                System.out.println("Task completed.");
+
+                return;
+            }
+        }
+
+        System.out.println("Task not found.");
+    }
+
+    static void undoTask() {
+
+        if (undoStack.isEmpty()) {
+            System.out.println("Nothing to undo.");
+            return;
+        }
+
+        Task t = undoStack.pop();
+
+        t.status = "Pending";
+
+        activeTasks.add(t);
+        completedTasks.remove(t);
+        taskQueue.add(t);
+
+        saveTasksToFile();
+
+        System.out.println("Undo successful. Task restored: " + t);
+    }
+
+    public static void main(String[] args) {
+
+        loadTasksFromFile();
+
+        while (true) {
+
+            System.out.println("\n===== TASK MANAGER =====");
+            System.out.println("1. Add Task");
+            System.out.println("2. Display Tasks");
+            System.out.println("3. Linear Search (by Name)");
+            System.out.println("4. Binary Search (by ID)");
+            System.out.println("5. Sort Tasks by Priority");
+            System.out.println("6. Execute Next Task (Queue)");
+            System.out.println("7. Complete Task");
+            System.out.println("8. Undo Completed Task (Stack)");
+            System.out.println("9. Exit");
+
+            System.out.print("Enter choice: ");
+            int ch = sc.nextInt();
+
+            switch (ch) {
+
+                case 1:
+                    addTask();
+                    break;
+
+                case 2:
+                    displayTasks();
+                    break;
+
+                case 3:
+                    linearSearch();
+                    break;
+
+                case 4:
+                    binarySearch();
+                    break;
+
+                case 5:
+                    sortByPriority();
+                    break;
+
+                case 6:
+                    executeTask();
+                    break;
+
+                case 7:
+                    completeTask();
+                    break;
+
+                case 8:
+                    undoTask();
+                    break;
+
+                case 9:
+                    saveTasksToFile();
+                    System.out.println("Exiting...");
+                    return;
+
+                default:
+                    System.out.println("Invalid choice.");
+            }
+        }
+    }
+}
